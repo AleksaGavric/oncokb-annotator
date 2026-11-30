@@ -4,6 +4,7 @@
 name: Run all python tests
 
 on:
+  workflow_dispatch:
   push:
     branches: [ master, next-minor-release ]
   pull_request:
