@@ -10,6 +10,7 @@ from AnnotatorCore import setoncokbbaseurl
 from AnnotatorCore import setoncokbapitoken
 from AnnotatorCore import readCancerTypes
 from AnnotatorCore import validate_oncokb_token
+from AnnotatorCore import validate_tumor_types, TumorTypeValidationError
 from AnnotatorCore import process_fusion
 
 logging.basicConfig(level=logging.INFO)
@@ -37,6 +38,8 @@ def main(argv):
             '     1) ONCOTREE_CODE in clinical data file\n'
             '     2) ONCOTREE_CODE exist in Fusion\n'
             '     3) default tumor type (-t)\n'
+            'Nonempty tumor types are validated against the OncoTree release reported by OncoKB.\n'
+            'Unknown types or unavailable validation metadata stop before output is written (exit 2).\n'
             '  Default OncoKB base url is https://www.oncokb.org'
         )
         sys.exit()
@@ -65,6 +68,12 @@ def main(argv):
         readCancerTypes(argv.input_clinical_file, cancertypemap)
 
     validate_oncokb_token()
+
+    try:
+        validate_tumor_types(argv.input_file, argv.default_cancer_type, cancertypemap)
+    except TumorTypeValidationError as error:
+        log.error(str(error))
+        sys.exit(2)
 
     log.info('annotating %s ...' % argv.input_file)
     process_fusion(argv.input_file, argv.output_file, argv.previous_result_file, argv.default_cancer_type, cancertypemap, argv.structural_variant_name_format, argv.include_descriptions)

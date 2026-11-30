@@ -38,6 +38,14 @@ oncokb_annotation_api_url = oncokb_api_url + "/v1"
 
 oncokb_api_bearer_token = ""
 
+ONCOTREE_API_URL = "https://oncotree.mskcc.org/api/tumorTypes"
+
+# OncoKB also accepts these names (and their underscore-separated enum names).
+SPECIAL_TUMOR_TYPES = (
+    'All Tumors', 'All Solid Tumors', 'All Liquid Tumors', 'Germline Disposition',
+    'Other Tumor Types', 'Other Solid Tumor Types', 'Other Liquid Tumor Types',
+)
+
 # 'U', which no longer has any effect in python 3. 3.11 completely removed the option.
 # It will throw error if we don't do condition check.
 # https://stackoverflow.com/questions/56791545/what-is-the-non-deprecated-version-of-open-u-mode
@@ -370,6 +378,99 @@ def makeoncokbgetrequest(url):
     return requests_retry_session(allowed_methods=["HEAD", "GET"]).get(url, headers=headers, timeout=REQUEST_TIMEOUT)
 
 
+class TumorTypeValidationError(ValueError):
+    pass
+
+
+def normalize_tumor_type(tumor_type):
+    return tumor_type.strip() if tumor_type is not None else ''
+
+
+def validate_tumor_types(input_file, default_cancer_type, cancer_type_map, cna_format=None):
+    """Check supplied tumor types before any annotation or output-file writes."""
+    supplied = {}
+
+    def add(tumor_type, source):
+        tumor_type = normalize_tumor_type(tumor_type)
+        if tumor_type:
+            supplied.setdefault(tumor_type, source)
+
+    add(default_cancer_type, '-t')
+    for sample, tumor_type in cancer_type_map.items():
+        if not sampleidsfilter or sample in sampleidsfilter:
+            add(tumor_type, 'clinical data for sample %s' % sample)
+
+    # GISTIC columns contain samples and numeric calls, not per-row tumor types.
+    if cna_format != CNA_FILE_FORMAT_GISTIC:
+        with open(input_file, DEFAULT_READ_FILE_MODE) as infile:
+            reader = csv.reader(infile, delimiter='\t')
+            headers = readheaders(reader)
+            cancer_index = geIndexOfHeader(headers, CANCER_TYPE_HEADERS)
+            sample_index = geIndexOfHeader(headers, SAMPLE_HEADERS)
+            if cancer_index >= 0:
+                for row in reader:
+                    if not row:
+                        continue
+                    sample = row[sample_index] if 0 <= sample_index < len(row) else None
+                    if sampleidsfilter and sample not in sampleidsfilter:
+                        continue
+                    if sample in cancer_type_map:
+                        continue  # Clinical data overrides the tumor type in the input row.
+                    if cancer_index >= len(row):
+                        raise TumorTypeValidationError('Missing tumor-type column at input line %s' % reader.line_num)
+                    add(get_cell_content(row, cancer_index), 'input line %s' % reader.line_num)
+
+    if not supplied:
+        return
+
+    try:
+        response = makeoncokbgetrequest(oncokb_annotation_api_url + '/info')
+        response.raise_for_status()
+        info = response.json()
+    except (requests.RequestException, ValueError) as error:
+        raise TumorTypeValidationError(
+            'Cannot validate tumor types: unable to load OncoKB /info. Check the server, token and connection.'
+        ) from error
+    version = info.get('oncoTreeVersion') if isinstance(info, dict) else None
+    if not isinstance(version, str) or not version.strip():
+        raise TumorTypeValidationError('Cannot validate tumor types: OncoKB /info did not report oncoTreeVersion.')
+
+    try:
+        # Do not forward the OncoKB Authorization header to the OncoTree service.
+        response = requests_retry_session().get(
+            ONCOTREE_API_URL, params={'version': version, 'flat': 'true'}, timeout=REQUEST_TIMEOUT)
+        response.raise_for_status()
+        tumor_types = response.json()
+    except (requests.RequestException, ValueError) as error:
+        raise TumorTypeValidationError(
+            'Cannot validate tumor types: unable to load OncoTree version %s. Check the connection.' % version
+        ) from error
+
+    if not isinstance(tumor_types, list) or not tumor_types:
+        raise TumorTypeValidationError('Cannot validate tumor types: invalid OncoTree response for %s.' % version)
+    accepted = set()
+    for tumor_type in tumor_types:
+        if not isinstance(tumor_type, dict):
+            raise TumorTypeValidationError('Cannot validate tumor types: invalid OncoTree entry for %s.' % version)
+        if tumor_type.get('level') == 0:
+            continue  # The ontology root is not an OncoKB tumor-type code.
+        values = [tumor_type.get(field) for field in ('code', 'name', 'mainType')]
+        names = [value.lower() for value in values if isinstance(value, str) and value.strip()]
+        if not names:
+            raise TumorTypeValidationError('Cannot validate tumor types: invalid OncoTree entry for %s.' % version)
+        accepted.update(names)
+    if not accepted:
+        raise TumorTypeValidationError('Cannot validate tumor types: empty OncoTree response for %s.' % version)
+    for tumor_type in SPECIAL_TUMOR_TYPES:
+        accepted.update((tumor_type.lower(), tumor_type.replace(' ', '_').lower()))
+
+    for tumor_type, source in supplied.items():
+        if tumor_type.lower() not in accepted:
+            raise TumorTypeValidationError(
+                "Unknown tumor type %r in %s (OncoTree %s). Use a code, name or main type supported by this release."
+                % (tumor_type, source, version))
+
+
 _3dhotspots = None
 
 
@@ -451,6 +552,7 @@ def get_tumor_type_from_row(row, row_index, defaultCancerType, icancertype, canc
             cancertype = row_cancer_type
     if sample in cancerTypeMap:
         cancertype = cancerTypeMap[sample]
+    cancertype = normalize_tumor_type(cancertype)
     if cancertype == "":
         log.info(
             "Cancer type for the sample should be defined for a more accurate result. \tLine %s" % (row_index))
@@ -1423,14 +1525,14 @@ def process_gistic_data(outf, gistic_data_file, defaultCancerType, cancerTypeMap
                         continue
                     cna_type = get_cna(row[headers[rawsample]], annotate_gain_loss)
                     if cna_type is not None:
-                        cancer_type = defaultCancerType
+                        cancer_type = normalize_tumor_type(defaultCancerType)
                         sample = rawsample
 
                         if sampleidsfilter and sample not in sampleidsfilter:
                             continue
 
                         if sample in cancerTypeMap:
-                            cancer_type = cancerTypeMap[sample]
+                            cancer_type = normalize_tumor_type(cancerTypeMap[sample])
 
                         rows.append([sample, cancer_type, hugo, cna_type])
                         queries.append(CNAQuery(hugo, cna_type, cancer_type))

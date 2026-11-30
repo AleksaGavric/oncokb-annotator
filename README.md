@@ -46,6 +46,30 @@ pip install -r requirements/common.txt -r requirements/pip2.7.txt
 ## Usage
 Example input files are under [data](data). An example script is here: [example.sh](example.sh)
 
+### Tumor-type validation
+
+`MafAnnotator.py`, `CnaAnnotator.py`, `FusionAnnotator.py` and `StructuralVariantAnnotator.py`
+validate tumor types before sending annotation requests or creating/overwriting the output file.
+They accept OncoTree codes, names and main types case-insensitively, including codes containing
+punctuation such as `MDS/MPN`. Surrounding whitespace is removed from the type sent to OncoKB.
+OncoKB's special tumor types (for example, `All Solid Tumors` or `ALL_SOLID_TUMORS`) are also accepted.
+
+- A nonempty default supplied with `-t` is checked.
+- Nonempty clinical-file types are checked for samples included by `-s`, or all samples if no filter is specified.
+- Input-row types are checked for included samples unless clinical data overrides them.
+- The existing priority remains clinical data, then the input row, then `-t`. An omitted/empty tumor type remains optional.
+  GISTIC input uses the clinical file or `-t`, because its columns contain samples rather than tumor types.
+
+Validation uses `oncoTreeVersion` from the selected OncoKB server's `/api/v1/info` endpoint and
+downloads that release from `https://oncotree.mskcc.org/api/tumorTypes`. It does not use the latest
+ontology release implicitly or forward the OncoKB bearer token to OncoTree. Unknown types,
+missing version information and unavailable/malformed metadata stop the command with exit status 2
+and an error identifying the source or metadata problem. A custom server supplied with `-u` must
+report an OncoTree version available from that service.
+
+Run `python -m pytest` for the test suite. Tumor-type tests use a local mock HTTP server and synthetic
+input files; they do not require an OncoKB token. Existing live-annotation tests still require one.
+
 ### MAF
 Annotates variants in MAF(https://docs.gdc.cancer.gov/Data/File_Formats/MAF_Format/) with OncoKB™ annotation. Supports both python2 and python3.  
 Get more details on the command line using `python MafAnnotator.py -h`.  
