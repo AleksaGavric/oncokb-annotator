@@ -16,10 +16,10 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: e24ba576d000031c590d7bece4cac887ebc8bdc3
+          ref: 9db5ef10b424678f87d1e945df38ede66e8f3778
       - name: Verify checked out revision
         shell: bash
-        run: test "$(git rev-parse HEAD)" = "e24ba576d000031c590d7bece4cac887ebc8bdc3"
+        run: test "$(git rev-parse HEAD)" = "9db5ef10b424678f87d1e945df38ede66e8f3778"
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
@@ -39,10 +39,10 @@ jobs:
     steps:
     - uses: actions/checkout@v6
       with:
-        ref: e24ba576d000031c590d7bece4cac887ebc8bdc3
+        ref: 9db5ef10b424678f87d1e945df38ede66e8f3778
     - name: Verify checked out revision
       shell: bash
-      run: test "$(git rev-parse HEAD)" = "e24ba576d000031c590d7bece4cac887ebc8bdc3"
+      run: test "$(git rev-parse HEAD)" = "9db5ef10b424678f87d1e945df38ede66e8f3778"
     - name: Set up Python ${{ matrix.python-version }}
       uses: actions/setup-python@v6
       with:
@@ -69,10 +69,10 @@ jobs:
     steps:
     - uses: actions/checkout@v6
       with:
-        ref: e24ba576d000031c590d7bece4cac887ebc8bdc3
+        ref: 9db5ef10b424678f87d1e945df38ede66e8f3778
     - name: Verify checked out revision
       shell: bash
-      run: test "$(git rev-parse HEAD)" = "e24ba576d000031c590d7bece4cac887ebc8bdc3"
+      run: test "$(git rev-parse HEAD)" = "9db5ef10b424678f87d1e945df38ede66e8f3778"
     - name: Set up Python ${{ matrix.python-version }}
       uses: actions/setup-python@v6
       with:
