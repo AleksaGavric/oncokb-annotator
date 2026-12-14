@@ -1,0 +1,62 @@
+name: Verify the three annotator revisions on macOS arm64
+on:
+  push:
+    branches: [ci/dec14-macos-arm]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.8', '3.9', '3.10', '3.11', '3.12', '3.13']
+    name: Test all three revisions on Python ${{ matrix.python }}
+    steps:
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
+      - name: Install Python
+        run: |
+          test "$(uname -m)" = arm64
+          uv python install "${{ matrix.python }}"
+      - uses: actions/checkout@v6
+        with:
+          ref: a186c21c26754cdd4b731a425087b931e479eb53
+          path: structural
+          persist-credentials: false
+      - name: Verify structural on a186c21
+        working-directory: structural
+        run: |
+          test "$(git rev-parse HEAD)" = "a186c21c26754cdd4b731a425087b931e479eb53"
+          uv venv --python "${{ matrix.python }}" --managed-python
+          uv pip install -r requirements/common.txt -r requirements/pip3.txt pytest
+          .venv/bin/python -V
+          .venv/bin/python -m pytest -q
+      - uses: actions/checkout@v6
+        with:
+          ref: ee4eec15f587246b914591b454781781e31beee6
+          path: genome
+          persist-credentials: false
+      - name: Verify genome on ee4eec1
+        working-directory: genome
+        run: |
+          test "$(git rev-parse HEAD)" = "ee4eec15f587246b914591b454781781e31beee6"
+          uv venv --python "${{ matrix.python }}" --managed-python
+          uv pip install -r requirements/common.txt -r requirements/pip3.txt pytest
+          .venv/bin/python -V
+          .venv/bin/python -m pytest -q
+      - uses: actions/checkout@v6
+        with:
+          ref: 92c3b1552a148c9b21f23e6f970c76adb4982831
+          path: summary
+          persist-credentials: false
+      - name: Verify summary on 92c3b15
+        working-directory: summary
+        run: |
+          test "$(git rev-parse HEAD)" = "92c3b1552a148c9b21f23e6f970c76adb4982831"
+          uv venv --python "${{ matrix.python }}" --managed-python
+          uv pip install -r requirements/common.txt -r requirements/pip3.txt pytest
+          .venv/bin/python -V
+          .venv/bin/python -m pytest -q
