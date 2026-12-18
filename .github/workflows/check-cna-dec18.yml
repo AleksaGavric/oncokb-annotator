@@ -1,8 +1,8 @@
-name: Verify cna on c7e5624
+name: Verify cna on fa13a81
 
 on:
   push:
-    branches: [ci/dec18-annotator]
+    branches: [ci/dec18-cna-audit]
 permissions:
   contents: read
 
@@ -13,10 +13,10 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: c7e56242d0ac5332bb01a62ae68e734d8bac187c
+          ref: fa13a81a4ec670178e7d7cfc82d522a6c934a3c8
       - name: Verify checked out revision
         shell: bash
-        run: test "$(git rev-parse HEAD)" = "c7e56242d0ac5332bb01a62ae68e734d8bac187c"
+        run: test "$(git rev-parse HEAD)" = "fa13a81a4ec670178e7d7cfc82d522a6c934a3c8"
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
@@ -35,10 +35,10 @@ jobs:
     steps:
     - uses: actions/checkout@v6
       with:
-        ref: c7e56242d0ac5332bb01a62ae68e734d8bac187c
+        ref: fa13a81a4ec670178e7d7cfc82d522a6c934a3c8
     - name: Verify checked out revision
       shell: bash
-      run: test "$(git rev-parse HEAD)" = "c7e56242d0ac5332bb01a62ae68e734d8bac187c"
+      run: test "$(git rev-parse HEAD)" = "fa13a81a4ec670178e7d7cfc82d522a6c934a3c8"
     - name: Set up Python ${{ matrix.python-version }}
       uses: actions/setup-python@v6
       with:
@@ -65,10 +65,10 @@ jobs:
     steps:
     - uses: actions/checkout@v6
       with:
-        ref: c7e56242d0ac5332bb01a62ae68e734d8bac187c
+        ref: fa13a81a4ec670178e7d7cfc82d522a6c934a3c8
     - name: Verify checked out revision
       shell: bash
-      run: test "$(git rev-parse HEAD)" = "c7e56242d0ac5332bb01a62ae68e734d8bac187c"
+      run: test "$(git rev-parse HEAD)" = "fa13a81a4ec670178e7d7cfc82d522a6c934a3c8"
     - name: Set up Python ${{ matrix.python-version }}
       uses: actions/setup-python@v6
       with:
