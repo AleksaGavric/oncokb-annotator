@@ -1374,6 +1374,10 @@ def process_sv(svdata, outfile, previousoutfile, defaultCancerType, cancerTypeMa
 def get_cna(cell_value, annotate_gain_loss=False):
     cna = None
     if cell_value is not None and cell_value != '':
+        # A column with missing values can be exported as decimals (e.g. 2.0).
+        # Remove only insignificant zeroes, without rounding continuous measurements.
+        if '.' in cell_value and re.fullmatch(r'-?[0-9]+\.[0-9]+', cell_value):
+            cell_value = cell_value.rstrip('0').rstrip('.')
         if cell_value in GISTIC_CNA_MAP:
             cna = GISTIC_CNA_MAP[cell_value]
         else:
