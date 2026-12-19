@@ -552,6 +552,15 @@ def is_hgvsc(value):
     return normalized.startswith('c.') or ':c.' in normalized
 
 
+def has_variant_value(value):
+    # MAF exporters use several markers for an unavailable change. Keep "-" for indels.
+    return value is not None and value.strip().upper() not in ("", ".", "NA", "N/A", "NULL")
+
+
+def has_genomic_change(row, headers):
+    return all(has_variant_value(get_cell_content(row, headers.get(key, -1))) for key in GENOMIC_CHANGE_HEADERS)
+
+
 def get_alteration_value_for_query_type(row, headers, query_type):
     if query_type == QueryType.HGVSP_SHORT:
         index = geIndexOfHeader(headers, [HGVSP_SHORT_HEADER, ALTERATION_HEADER])
@@ -570,7 +579,7 @@ def get_alteration_value_for_query_type(row, headers, query_type):
 
 def resolve_query_type_for_row(row, headers, user_input_query_type, mutation_status):
     if user_input_query_type == QueryType.GENOMIC_CHANGE:
-        if has_desired_headers(REQUIRED_QUERY_TYPE_COLUMNS[QueryType.GENOMIC_CHANGE], headers):
+        if has_genomic_change(row, headers):
             return QueryType.GENOMIC_CHANGE
         return None
 
@@ -583,7 +592,7 @@ def resolve_query_type_for_row(row, headers, user_input_query_type, mutation_sta
             return QueryType.HGVSG
         if user_input_query_type == QueryType.HGVSC and is_hgvsc(alteration_value):
             return QueryType.HGVSC
-        if user_input_query_type in [QueryType.HGVSP_SHORT, QueryType.HGVSP] and alteration_value is not None:
+        if user_input_query_type in [QueryType.HGVSP_SHORT, QueryType.HGVSP] and has_variant_value(alteration_value):
             return user_input_query_type
         return None
 
@@ -595,17 +604,17 @@ def resolve_query_type_for_row(row, headers, user_input_query_type, mutation_sta
         elif query_type == QueryType.HGVSC:
             if is_hgvsc(alteration_value):
                 return QueryType.HGVSC
-        elif alteration_value is not None:
+        elif has_variant_value(alteration_value):
             return query_type
 
     if mutation_status == MutationStatus.SOMATIC:
         alteration_value = get_cell_content(row, geIndexOfHeader(headers, [ALTERATION_HEADER]))
-        if alteration_value is not None and not is_hgvsc(alteration_value) and not is_hgvsg(alteration_value):
+        if has_variant_value(alteration_value) and not is_hgvsc(alteration_value) and not is_hgvsg(alteration_value):
             return QueryType.HGVSP_SHORT
 
     # fall back to genomic change when the row has no usable alteration but the file
-    # carries the genomic columns (chromosome, position, alleles)
-    if has_desired_headers(REQUIRED_QUERY_TYPE_COLUMNS[QueryType.GENOMIC_CHANGE], headers):
+    # row has all required genomic values (chromosome, position, alleles)
+    if has_genomic_change(row, headers):
         return QueryType.GENOMIC_CHANGE
 
     return None
