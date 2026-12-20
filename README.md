@@ -48,15 +48,14 @@ Example input files are under [data](data). An example script is here: [example.
 
 ### Annotation request errors
 
-Cancer types are interpreted by the selected OncoKB server. Annotator does not
-contact OncoTree or download a second vocabulary to validate them. An omitted
-cancer type keeps the existing warning and annotation behavior.
+The selected OncoKB server validates tumor types. Omitting a tumor type still
+allows annotation. When the server rejects a request with HTTP 400 or 422,
+the command prints the error and exits with status 2. Discard any partial
+output before running the command again.
 
-If the server rejects an annotation request with HTTP 400 or 422, the command
-reports the server's error and exits with status 2. It does not repeat a rejected
-batch as individual GET requests. This depends on validation supported by the
-selected server; it does not add validation to older OncoKB servers. If the error
-occurs after output has started, discard the incomplete output before retrying.
+For a batch error that allows individual retries (such as HTTP 413), each
+mutation request keeps the reference genome from the original query,
+including any per-row override of the command-line default.
 
 ### MAF
 Annotates variants in MAF(https://docs.gdc.cancer.gov/Data/File_Formats/MAF_Format/) with OncoKB™ annotation. Supports both python2 and python3.  

@@ -2065,6 +2065,7 @@ def pull_protein_change_info(queries, include_descriptions, annotate_hotspot, mu
             params = {
                 'hugoSymbol': query.gene.hugoSymbol,
                 'alteration': query.alteration,
+                'referenceGenome': getattr(query, 'referenceGenome', None),
                 'tumorType': query.tumorType,
             }
             if hasattr(query, 'consequence') and query.consequence:
@@ -2106,6 +2107,7 @@ def pull_hgvsg_info(queries, include_descriptions, annotate_hotspot, mutation_st
         for query in queries:
             geturl = build_get_url(url, {
                 'hgvsg': query.hgvsg,
+                'referenceGenome': getattr(query, 'referenceGenome', None),
                 'tumorType': query.tumorType
             })
             getresponse = makeoncokbgetrequest(geturl)
@@ -2186,6 +2188,7 @@ def pull_genomic_change_info(queries, include_descriptions, annotate_hotspot, mu
             for query in valid_queries:
                 geturl = build_get_url(url, {
                     'genomicLocation': query.genomicLocation,
+                    'referenceGenome': getattr(query, 'referenceGenome', None),
                     'tumorType': query.tumorType
                 })
                 getresponse = makeoncokbgetrequest(geturl)

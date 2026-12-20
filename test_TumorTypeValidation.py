@@ -28,7 +28,7 @@ FORMATS = {
 
 @pytest.fixture
 def api(monkeypatch):
-    state = {'calls': [], 'info': {}, 'info_status': 200, 'annotation_status': 200,
+    state = {'calls': [], 'retry_status': 400, 'annotation_status': 200,
              'error': {'message': 'Unknown tumor type: BLAH'}}
 
     class Handler(BaseHTTPRequestHandler):
@@ -44,8 +44,8 @@ def api(monkeypatch):
         def do_GET(self):
             url = urlsplit(self.path)
             state['calls'].append(('GET', url.path, parse_qs(url.query), self.headers.get('Authorization')))
-            if url.path == '/api/v1/info':
-                self.respond(state['info_status'], state['info'])
+            if '/annotate/' in url.path:
+                self.respond(state['retry_status'], state['error'])
             else:
                 self.respond(404, {})
 
@@ -72,32 +72,16 @@ def api(monkeypatch):
         server.server_close()
 
 
-def run_cli(kind, tmp_path, monkeypatch, api, default='', clinical=None, row_type=None, extra_rows=None,
-            sample_filter=None, row_header='ONCOTREE_CODE'):
+def run_cli(kind, tmp_path, monkeypatch, api, default='', genome=None):
     script, options, headers, row = FORMATS[kind]
-    headers, row = list(headers), list(row)
-    if row_type is not None:
-        headers.append(row_header)
-        row.append(row_type)
     input_file, output_file = tmp_path / 'input.tsv', tmp_path / 'output.tsv'
     with input_file.open('w', newline='') as handle:
-        writer = csv.writer(handle, delimiter='\t')
-        writer.writerows([headers, row] + (extra_rows or []))
+        csv.writer(handle, delimiter='\t').writerows([headers, row])
     argv = [script, '-i', str(input_file), '-o', str(output_file), '-u', api['url'], '-b', 'test-token'] + options
     if default:
         argv.extend(['-t', default])
-    if clinical is not None:
-        clinical_file = tmp_path / 'clinical.tsv'
-        clinical_types = clinical if isinstance(clinical, dict) else {'S1': clinical}
-        with clinical_file.open('w', newline='') as handle:
-            writer = csv.writer(handle, delimiter='\t')
-            writer.writerow(['SAMPLE_ID', 'ONCOTREE_CODE'])
-            writer.writerows(clinical_types.items())
-        argv.extend(['-c', str(clinical_file)])
-    if sample_filter is not None:
-        filter_file = tmp_path / 'samples.txt'
-        filter_file.write_text('\n'.join(sample_filter))
-        argv.extend(['-s', str(filter_file)])
+    if genome:
+        argv.extend(['-r', genome])
     monkeypatch.setattr(sys, 'argv', argv)
     runpy.run_path(str(Path(__file__).parent / script), run_name='__main__')
     return output_file
@@ -137,9 +121,15 @@ def test_rejected_response_with_alternative_error_payload(payload, api, monkeypa
         core.makeoncokbpostrequest(core.oncokb_annotation_api_url + '/annotate/copyNumberAlterations', [])
 
 
-def test_structured_api_error_prefers_human_readable_detail(api):
-    api['annotation_status'] = 400
+def test_oversized_batch_retries_with_genome_and_surfaces_get_error(tmp_path, monkeypatch, api, caplog):
+    api['annotation_status'] = 413
     api['error'] = {'message': 'error.http.400', 'detail': 'Unknown tumor type: BLAH'}
-    core.setoncokbbaseurl(api['url'])
-    with pytest.raises(core.OncoKBAPIError, match='Unknown tumor type: BLAH'):
-        core.makeoncokbpostrequest(core.oncokb_annotation_api_url + '/annotate/copyNumberAlterations', [])
+    with pytest.raises(SystemExit) as error:
+        run_cli('maf', tmp_path, monkeypatch, api, default='BLAH', genome='GRCh38')
+    assert error.value.code == 2
+    assert 'HTTP 400' in caplog.text
+    assert 'Unknown tumor type: BLAH' in caplog.text
+    calls = [c for c in api['calls'] if '/annotate/' in c[1]]
+    assert [c[0] for c in calls] == ['POST', 'GET']
+    assert calls[0][2][0]['referenceGenome'] == 'GRCh38'
+    assert calls[1][2]['referenceGenome'] == ['GRCh38']
