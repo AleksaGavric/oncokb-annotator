@@ -1,4 +1,4 @@
-name: Verify annotation retries on 6b48ab3
+name: Verify annotation retries on d5e147d
 
 on:
   push:
@@ -13,10 +13,10 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: 6b48ab31e568b42222c1546368502894df6a1887
+          ref: d5e147d1f2e4593f1f67b4feb749d73bdae0a0df
       - name: Verify checked out revision
         shell: bash
-        run: test "$(git rev-parse HEAD)" = "6b48ab31e568b42222c1546368502894df6a1887"
+        run: test "$(git rev-parse HEAD)" = "d5e147d1f2e4593f1f67b4feb749d73bdae0a0df"
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
@@ -35,10 +35,10 @@ jobs:
     steps:
     - uses: actions/checkout@v6
       with:
-        ref: 6b48ab31e568b42222c1546368502894df6a1887
+        ref: d5e147d1f2e4593f1f67b4feb749d73bdae0a0df
     - name: Verify checked out revision
       shell: bash
-      run: test "$(git rev-parse HEAD)" = "6b48ab31e568b42222c1546368502894df6a1887"
+      run: test "$(git rev-parse HEAD)" = "d5e147d1f2e4593f1f67b4feb749d73bdae0a0df"
     - name: Set up Python ${{ matrix.python-version }}
       uses: actions/setup-python@v6
       with:
@@ -65,10 +65,10 @@ jobs:
     steps:
     - uses: actions/checkout@v6
       with:
-        ref: 6b48ab31e568b42222c1546368502894df6a1887
+        ref: d5e147d1f2e4593f1f67b4feb749d73bdae0a0df
     - name: Verify checked out revision
       shell: bash
-      run: test "$(git rev-parse HEAD)" = "6b48ab31e568b42222c1546368502894df6a1887"
+      run: test "$(git rev-parse HEAD)" = "d5e147d1f2e4593f1f67b4feb749d73bdae0a0df"
     - name: Set up Python ${{ matrix.python-version }}
       uses: actions/setup-python@v6
       with:
